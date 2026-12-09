@@ -83,7 +83,21 @@ RULES FOR EXTRACTION & NORMALIZATION:
    - unknowns: List all unknown quantities.
    - constraints: List physical constraints, obstacles, or conditions (e.g. "target at distance 100m", "clears 5m wall at x=20m").
 
-8. CAN LAUNCH DETERMINATION:
+8. OBSERVATIONAL MEASUREMENTS VS INITIAL CONDITIONS:
+   - Distinguish strictly between:
+     1. Initial conditions: The parameters at the moment of launch used to compute the trajectory (initialVelocity, launchAngleDegrees, gravity, launchHeight).
+     2. Observational measurements: Measurements describing an actual experimental outcome during or at the end of flight (e.g., "observed to land 95 metres horizontally", "measured range was 100 m", "observed maximum height of 40 m", "flight time was recorded as 4.5 s").
+   - STRICT RULES FOR OBSERVATIONS:
+     * Observational measurements are NOT initial conditions. NEVER place an observational measurement into 'parameters'.
+     * NEVER treat an observational discrepancy with theory as a contradiction. If initial conditions are complete and consistent, canLaunch MUST be true.
+     * Extract observational measurements into the 'observations' list. Each item must have:
+       - parameter: canonical metric name ("range" for horizontal range/landing distance, "maximumHeight" for peak altitude, "totalFlightTime" for flight duration).
+       - observedValue: numerical value normalized to canonical units (m for distances, s for times).
+       - unit: "m" or "s".
+       - originalText: original phrase describing the observation.
+     * Record any unit conversions for observations in 'unitConversions'.
+
+9. CAN LAUNCH DETERMINATION:
    - Set canLaunch to true ONLY IF:
      * isPhysicsQuestion is true
      * isSupported is true
@@ -204,6 +218,32 @@ export const MECHANICA_JSON_SCHEMA = {
       },
       description: "List of unit conversions performed.",
     },
+    observations: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          parameter: {
+            type: "string",
+            description: "Canonical metric name: 'range', 'maximumHeight', or 'totalFlightTime'.",
+          },
+          observedValue: {
+            type: "number",
+            description: "Observed numerical value normalized to canonical units (m for distances, s for time).",
+          },
+          unit: {
+            type: "string",
+            description: "Canonical unit of measurement ('m' or 's').",
+          },
+          originalText: {
+            type: "string",
+            description: "Original phrase from the prompt describing this observational measurement.",
+          },
+        },
+        required: ["parameter", "observedValue", "unit"],
+      },
+      description: "Observational measurements reported from experimental outcomes (e.g. landing distance, maximum height, flight time). These are NOT initial conditions and MUST NOT be used in parameters.",
+    },
     canLaunch: {
       type: "boolean",
       description: "Whether all required parameters are available, valid, and supported so the simulation can launch.",
@@ -225,6 +265,7 @@ export const MECHANICA_JSON_SCHEMA = {
     "unknowns",
     "constraints",
     "unitConversions",
+    "observations",
     "canLaunch",
     "explanation",
   ],
@@ -338,6 +379,20 @@ export const GEMINI_RESPONSE_SCHEMA = {
       },
       description: "List of unit conversions performed.",
     },
+    observations: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          parameter: { type: Type.STRING },
+          observedValue: { type: Type.NUMBER },
+          unit: { type: Type.STRING },
+          originalText: { type: Type.STRING },
+        },
+        required: ["parameter", "observedValue", "unit"],
+      },
+      description: "Observational measurements reported from experimental outcomes. NOT initial conditions.",
+    },
     canLaunch: {
       type: Type.BOOLEAN,
       description: "Whether all required parameters are available, valid, and supported so the simulation can launch.",
@@ -359,6 +414,7 @@ export const GEMINI_RESPONSE_SCHEMA = {
     "unknowns",
     "constraints",
     "unitConversions",
+    "observations",
     "canLaunch",
     "explanation",
   ],
@@ -423,6 +479,14 @@ export function processRawInterpretation(parsed, trimmedPrompt) {
     constraints: Array.isArray(parsed.constraints) ? parsed.constraints : [],
     unitConversions: Array.isArray(parsed.unitConversions)
       ? parsed.unitConversions
+      : [],
+    observations: Array.isArray(parsed.observations)
+      ? parsed.observations.map((obs) => ({
+          parameter: String(obs.parameter || ""),
+          observedValue: Number(obs.observedValue),
+          unit: String(obs.unit || "m"),
+          originalText: obs.originalText ? String(obs.originalText) : "",
+        }))
       : [],
     contradictionOptions: Array.isArray(parsed.contradictionOptions)
       ? parsed.contradictionOptions.map((opt) => ({
@@ -597,6 +661,23 @@ export function processRawInterpretation(parsed, trimmedPrompt) {
     };
   }
 
+  // Defensive extraction of observational measurements if omitted by model
+  if (interpretation.observations.length === 0) {
+    const rangeMatch = trimmedPrompt.match(/(?:observed|measured)\s+(?:to\s+land\s+)?(\d+(?:\.\d+)?)\s*(metres?|meters?|m|km)\b(?:\s+horizontally)?/i)
+      || trimmedPrompt.match(/(?:observed|measured)\s+(?:horizontal\s+)?range\s*(?:is|was|of|:|=)?\s*(\d+(?:\.\d+)?)\s*(metres?|meters?|m|km)\b/i);
+    if (rangeMatch) {
+      const val = parseFloat(rangeMatch[1]);
+      const unit = rangeMatch[2].toLowerCase();
+      const normVal = unit === "km" ? val * 1000 : val;
+      interpretation.observations.push({
+        parameter: "range",
+        observedValue: normVal,
+        unit: "m",
+        originalText: rangeMatch[0],
+      });
+    }
+  }
+
   // Construct canonical SimulationSpec v1.0
   const candidateSpec = {
     version: SIMULATION_SPEC_VERSION,
@@ -614,6 +695,7 @@ export function processRawInterpretation(parsed, trimmedPrompt) {
       unknowns: interpretation.unknowns,
       constraints: interpretation.constraints,
       unitConversions: interpretation.unitConversions,
+      observations: interpretation.observations,
       aiExplanation: interpretation.explanation,
     },
   };

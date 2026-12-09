@@ -1033,8 +1033,12 @@ function initCustomSimulationPipeline() {
         const convText = conversions.length > 0
           ? ` [Normalized: ${conversions.map((c) => `${c.originalText} → ${c.convertedValue} ${c.convertedUnit}`).join(', ')}]`
           : '';
+        const observations = data.interpretation?.observations || [];
+        const obsText = observations.length > 0
+          ? ` [Observed: ${observations.map((o) => `${o.parameter} = ${o.observedValue} ${o.unit}`).join(', ')}]`
+          : '';
         const modelLabel = data.providerLabel || (data.model ? `${data.provider === 'tinfoil' ? 'Tinfoil AI' : 'Gemini AI'} (${data.model})` : (data.provider === 'tinfoil' ? 'Tinfoil AI' : 'AI'));
-        launchSimulation(data.spec, `Interpreted by ${modelLabel}${convText}`);
+        launchSimulation(data.spec, `Interpreted by ${modelLabel}${convText}${obsText}`);
         return;
       }
 

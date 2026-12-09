@@ -109,6 +109,42 @@
       </section>
 
       <aside class="side-panel" aria-label="Simulation controls and data">
+        <!-- Simulation Validation Layer Banner / Card -->
+        <section id="validationSection" class="validation-section" style="display: none;" aria-label="Simulation validation">
+          <div id="validationCard" class="validation-card validation-card--warning">
+            <div class="validation-card__header">
+              <div class="validation-card__title-row">
+                <span id="validationIcon" class="validation-card__icon" aria-hidden="true">⚠️</span>
+                <h2 id="validationTitle" class="validation-card__title">SIMULATION VALIDATION WARNING</h2>
+              </div>
+              <button id="validationDismissBtn" class="validation-card__dismiss" type="button" aria-label="Dismiss validation warning" title="Dismiss">×</button>
+            </div>
+            <p id="validationSubtitle" class="validation-card__subtitle">
+              The observed horizontal range differs from the theoretically predicted range.
+            </p>
+            <div class="validation-card__table-wrapper">
+              <table id="validationTable" class="validation-table">
+                <thead>
+                  <tr>
+                    <th>Metric</th>
+                    <th class="text-right">Value</th>
+                  </tr>
+                </thead>
+                <tbody id="validationTableBody"></tbody>
+              </table>
+            </div>
+            <div id="validationExplanations" class="validation-card__explanations">
+              <div class="validation-card__explanations-header">Possible explanations:</div>
+              <ul class="validation-card__explanations-list">
+                <li>Experimental measurement error.</li>
+                <li>Incorrect initial conditions.</li>
+                <li>Unaccounted physical effects.</li>
+                <li>Incomplete experimental information.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
         <section class="controls-panel">
           <h2 class="panel-title">Controls</h2>
           <div class="button-row">

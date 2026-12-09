@@ -942,6 +942,156 @@ button[hidden] {
   }
 }
 
+/* ——— Simulation Validation Layer ——— */
+
+.validation-section {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.validation-card {
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  border: 1px solid var(--rule-strong);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  background: var(--surface-raised);
+}
+
+.validation-card--warning {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.validation-card--consistent {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.validation-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.validation-card__title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.validation-card__icon {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.validation-card__title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin: 0;
+  color: var(--ink);
+}
+
+.validation-card--warning .validation-card__title {
+  color: #f59e0b;
+}
+
+.validation-card--consistent .validation-card__title {
+  color: #10b981;
+}
+
+.validation-card__dismiss {
+  padding: 0 4px;
+  background: transparent;
+  border: none;
+  color: var(--ink-faint);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+
+.validation-card__dismiss:hover {
+  color: var(--ink);
+  background: rgba(148, 163, 184, 0.15);
+  border-color: transparent;
+}
+
+.validation-card__subtitle {
+  margin: 0 0 var(--space-3) 0;
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+}
+
+.validation-card__table-wrapper {
+  margin-bottom: var(--space-3);
+  overflow-x: auto;
+}
+
+.validation-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+
+.validation-table th,
+.validation-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.validation-table th {
+  color: var(--ink-faint);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-align: left;
+}
+
+.validation-table td {
+  color: var(--ink-soft);
+}
+
+.validation-table .text-right {
+  text-align: right;
+}
+
+.validation-table .mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.validation-table .discrepancy-highlight {
+  color: #f87171;
+  font-weight: 600;
+}
+
+.validation-card__explanations {
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--rule);
+}
+
+.validation-card__explanations-header {
+  font-weight: 600;
+  color: var(--ink-soft);
+  margin-bottom: 3px;
+}
+
+.validation-card__explanations-list {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.validation-card__explanations-list li {
+  margin-bottom: 2px;
+}
+
 @media (max-width: 1100px) {
   .parameter-rail {
     grid-template-columns: 1fr 1fr;

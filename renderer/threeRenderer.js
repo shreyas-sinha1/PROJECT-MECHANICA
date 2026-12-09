@@ -247,8 +247,11 @@ export function createThreeRenderer(mountEl) {
       if (p.yPosition < minY) minY = p.yPosition;
       if (p.yPosition > maxY) maxY = p.yPosition;
     }
-    // Include origin and space for launch height indicator on the left
-    minX = Math.min(minX, -Math.max(2.0, (maxX - Math.min(minX, 0)) * 0.05));
+    // Include origin and generous space for launch height indicator on the left
+    const hasLaunchHeight = (trajectory[0]?.yPosition ?? 0) > 0.01;
+    const rawSpanX = maxX - Math.min(minX, 0);
+    const leftMargin = hasLaunchHeight ? Math.max(6.5, rawSpanX * 0.14) : Math.max(2.5, rawSpanX * 0.06);
+    minX = Math.min(minX, -leftMargin);
     minY = Math.min(minY, 0);
     maxX = Math.max(maxX, 1);
     maxY = Math.max(maxY, 1);
@@ -261,9 +264,9 @@ export function createThreeRenderer(mountEl) {
     updateGroundBounds(minX, maxX, spanX, spanY);
 
     // ── 3. Camera target: center X, elevated to frame ground in lower third ──
-    // targetY at ~28% of trajectory height places the ground platform neatly
+    // targetY at ~32% of trajectory height places the ground platform neatly
     // with comfortable bottom margin and the arc apex in the upper half.
-    const targetY = spanY * 0.28;
+    const targetY = spanY * 0.32;
     controls.target.set(centerX, targetY, 0);
 
     // ── 4. Camera framing based on canvas aspect ratio and FOV ───────────────
@@ -275,15 +278,15 @@ export function createThreeRenderer(mountEl) {
     const tanFovY = Math.tan(halfFovY);
     const tanFovX = tanFovY * aspect;
 
-    // Trajectory bounds with compact padding
-    const padX = Math.max(spanX * 0.08, 2.5);
+    // Trajectory bounds with comfortable breathing padding
+    const padX = Math.max(spanX * 0.12, 4.0);
     const totalWidth = spanX + 2 * padX;
     const thickness = Math.max(spanY * 0.05, 0.5);
-    const totalHeight = spanY + thickness + Math.max(spanY * 0.16, 1.2);
+    const totalHeight = spanY + thickness + Math.max(spanY * 0.20, 2.5);
 
-    // Distance required so width and height comfortably fit the viewport
-    const distX = (totalWidth * 0.5) / tanFovX * 1.03;
-    const distY = (totalHeight * 0.5) / tanFovY * 1.15;
+    // Distance required so width and height comfortably fit the viewport with margin
+    const distX = (totalWidth * 0.5) / tanFovX * 1.30;
+    const distY = (totalHeight * 0.5) / tanFovY * 1.32;
     const camDistance = Math.max(distX, distY);
 
     // Camera pitch angle: ~12.5 degrees (0.218 rad) above horizontal

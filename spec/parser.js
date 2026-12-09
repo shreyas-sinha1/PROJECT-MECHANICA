@@ -50,6 +50,7 @@ export function parseCustomSimulationInput(raw) {
 
       // Flat dictionary of parameters
       const params = {};
+      const observations = [];
       for (const [k, v] of Object.entries(parsed)) {
         const lk = k.toLowerCase().replace(/[-_]/g, "");
         if (["initialvelocity", "velocity", "v", "speed", "u"].includes(lk)) {
@@ -60,6 +61,14 @@ export function parseCustomSimulationInput(raw) {
           params.gravity = Number(v);
         } else if (["launchheight", "height", "h", "initialheight"].includes(lk)) {
           params.launchHeight = Number(v);
+        } else if (["observedrange", "observedhorizontalrange", "observeddistance"].includes(lk)) {
+          observations.push({ parameter: "range", observedValue: Number(v), unit: "m" });
+        } else if (["observedmaxheight", "observedmaximumheight"].includes(lk)) {
+          observations.push({ parameter: "maximumHeight", observedValue: Number(v), unit: "m" });
+        } else if (["observedflighttime", "observedtime"].includes(lk)) {
+          observations.push({ parameter: "totalFlightTime", observedValue: Number(v), unit: "s" });
+        } else if (lk === "observations" && Array.isArray(v)) {
+          observations.push(...v);
         }
       }
 
@@ -67,7 +76,7 @@ export function parseCustomSimulationInput(raw) {
         version: SIMULATION_SPEC_VERSION,
         module: "projectileMotion",
         parameters: params,
-        metadata: { source: "custom_ui" },
+        metadata: { source: "custom_ui", ...(observations.length > 0 ? { observations } : {}) },
       });
     } catch (e) {
       return {

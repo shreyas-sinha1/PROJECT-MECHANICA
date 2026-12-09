@@ -1,4 +1,5 @@
 import { validateSimulationSpec } from "./validate.js";
+import { validateObservations } from "./validationLayer.js";
 
 /**
  * Loads a SimulationSpec into a running engine instance.
@@ -11,7 +12,7 @@ import { validateSimulationSpec } from "./validate.js";
  * @param {Object} rawSpec - A raw SimulationSpec object.
  * @param {Object} [options]
  * @param {boolean} [options.autoLaunch=true] - Whether to auto-launch after loading.
- * @returns {import('./validate.js').ValidationResult}
+ * @returns {import('./validate.js').ValidationResult & { validation?: Object }}
  */
 export function loadSimulationSpec(engine, rawSpec, options = {}) {
   const { autoLaunch = true } = options;
@@ -41,6 +42,10 @@ export function loadSimulationSpec(engine, rawSpec, options = {}) {
   if (autoLaunch) {
     engine.launch();
   }
+
+  // Evaluate observational constraints against computed flight metrics
+  const observations = result.spec.metadata?.observations || result.spec.observations;
+  result.validation = validateObservations(engine.getState().flightMetrics, observations, options.validationOptions);
 
   return result;
 }
