@@ -43,6 +43,16 @@ const controlValueElements = {
   gravityMode: document.getElementById("gravityModeValue")
 };
 
+// Simulation Validation Layer DOM references
+const validationSection = document.getElementById("validationSection");
+const validationCard = document.getElementById("validationCard");
+const validationIcon = document.getElementById("validationIcon");
+const validationTitle = document.getElementById("validationTitle");
+const validationSubtitle = document.getElementById("validationSubtitle");
+const validationTableBody = document.getElementById("validationTableBody");
+const validationDismissBtn = document.getElementById("validationDismissBtn");
+const validationExplanations = document.getElementById("validationExplanations");
+
 // Pipeline instantiation
 const engine = createEngine(scene);
 
@@ -122,9 +132,21 @@ function updateButtonStates(state) {
 }
 
 function syncControlsToState(state) {
-  velocitySlider.value = state.parameters.initialVelocity;
-  angleSlider.value = state.parameters.launchAngleDegrees;
-  gravitySlider.value = state.parameters.gravity;
+  const v = state.parameters.initialVelocity;
+  const a = state.parameters.launchAngleDegrees;
+  const g = state.parameters.gravity;
+
+  if (v > Number(velocitySlider.max)) velocitySlider.max = Math.ceil(v);
+  if (v < Number(velocitySlider.min)) velocitySlider.min = Math.floor(v);
+  velocitySlider.value = v;
+
+  if (a > Number(angleSlider.max)) angleSlider.max = Math.ceil(a);
+  if (a < Number(angleSlider.min)) angleSlider.min = Math.floor(a);
+  angleSlider.value = a;
+
+  if (g > Number(gravitySlider.max)) gravitySlider.max = Math.ceil(g);
+  if (g < Number(gravitySlider.min)) gravitySlider.min = Math.floor(g * 100) / 100;
+  gravitySlider.value = g;
 }
 
 // Engine subscriber: syncs rendering and UI telemetry on every state tick
@@ -325,8 +347,157 @@ function initThemeToggle() {
   });
 }
 
+function renderValidationUI(validation) {
+  if (!validationSection || !validation || !validation.hasObservations) {
+    if (validationSection) validationSection.style.display = "none";
+    return;
+  }
+
+  validationSection.style.display = "block";
+  validationTableBody.innerHTML = "";
+
+  const isConsistent = validation.overallStatus === "CONSISTENT";
+
+  if (isConsistent) {
+    validationCard.className = "validation-card validation-card--consistent";
+    if (validationIcon) validationIcon.textContent = "✓";
+    if (validationTitle) validationTitle.textContent = "SIMULATION VALIDATION: CONSISTENT";
+    if (validationSubtitle) {
+      validationSubtitle.textContent = "Observed experimental measurements match theoretical predictions within tolerance.";
+    }
+    if (validationExplanations) validationExplanations.style.display = "none";
+  } else {
+    validationCard.className = "validation-card validation-card--warning";
+    if (validationIcon) validationIcon.textContent = "⚠️";
+    if (validationTitle) validationTitle.textContent = "SIMULATION VALIDATION WARNING";
+    if (validationSubtitle) {
+      const firstParam = validation.results[0]?.parameter;
+      const paramName = firstParam === "range" ? "horizontal range" : (validation.results[0]?.label?.toLowerCase() || "value");
+      validationSubtitle.textContent = validation.results.length === 1
+        ? `The observed ${paramName} differs from the theoretically predicted range.`
+        : "One or more observed experimental measurements differ from theoretically predicted results.";
+    }
+    if (validationExplanations) validationExplanations.style.display = "block";
+  }
+
+  // Populate Table
+  if (validation.results.length === 1) {
+    const r = validation.results[0];
+    const metricParam = r.parameter === "range" ? "range" : r.label.toLowerCase();
+    const rows = [
+      { metric: `Observed ${metricParam}`, value: `${r.observedValue.toFixed(2)} ${r.unit}` },
+      { metric: `Simulated ${metricParam}`, value: `${r.simulatedValue.toFixed(2)} ${r.unit}` },
+      { metric: `Discrepancy`, value: `${r.discrepancy.toFixed(2)} ${r.unit}` },
+    ];
+    for (const row of rows) {
+      const tr = document.createElement("tr");
+      const tdLabel = document.createElement("td");
+      tdLabel.textContent = row.metric;
+      const tdVal = document.createElement("td");
+      tdVal.className = "text-right mono-num";
+      tdVal.textContent = row.value;
+      tr.appendChild(tdLabel);
+      tr.appendChild(tdVal);
+      validationTableBody.appendChild(tr);
+    }
+  } else {
+    for (const r of validation.results) {
+      const metricParam = r.parameter === "range" ? "range" : r.label.toLowerCase();
+      const rows = [
+        { metric: `Observed ${metricParam}`, value: `${r.observedValue.toFixed(2)} ${r.unit}` },
+        { metric: `Simulated ${metricParam}`, value: `${r.simulatedValue.toFixed(2)} ${r.unit}` },
+        { metric: `Discrepancy (${r.status})`, value: `${r.discrepancy.toFixed(2)} ${r.unit}`, isHighlight: r.status === "INCONSISTENT" },
+      ];
+      for (const row of rows) {
+        const tr = document.createElement("tr");
+        const tdLabel = document.createElement("td");
+        tdLabel.textContent = row.metric;
+        const tdVal = document.createElement("td");
+        tdVal.className = "text-right mono-num";
+        tdVal.textContent = row.value;
+        if (row.isHighlight) {
+          tdVal.classList.add("discrepancy-highlight");
+        }
+        tr.appendChild(tdLabel);
+        tr.appendChild(tdVal);
+        validationTableBody.appendChild(tr);
+      }
+    }
+  }
+}
+
+function initValidationUI() {
+  if (validationDismissBtn) {
+    validationDismissBtn.addEventListener("click", () => {
+      if (validationSection) {
+        validationSection.style.display = "none";
+      }
+    });
+  }
+}
+
+function loadSpecFromEnvironment() {
+  let spec = null;
+  const params = new URLSearchParams(window.location.search);
+  const specParam = params.get("spec");
+
+  if (specParam) {
+    try {
+      spec = JSON.parse(decodeURIComponent(specParam));
+    } catch (e) {
+      console.warn("[Mechanica] Could not parse spec from URL query parameter:", e);
+    }
+  }
+
+  if (!spec) {
+    try {
+      const stored = sessionStorage.getItem("mechanica_launch_spec");
+      if (stored) {
+        spec = JSON.parse(stored);
+        sessionStorage.removeItem("mechanica_launch_spec");
+      }
+    } catch (e) {
+      console.warn("[Mechanica] Could not parse spec from sessionStorage:", e);
+    }
+  }
+
+  if (spec) {
+    const result = engine.loadSpec(spec, { autoLaunch: true });
+    if (result && result.valid) {
+      syncControlsToState(engine.getState());
+      renderer.reframeCamera(engine.getState().predictedTrajectory);
+
+      // Display validation warning/report if observations are present
+      if (result.validation && result.validation.hasObservations) {
+        renderValidationUI(result.validation);
+      } else if (validationSection) {
+        validationSection.style.display = "none";
+      }
+
+      // Sync preset buttons if gravity matches a known preset
+      const grav = result.spec.parameters.gravity;
+      const gravModeEl = document.getElementById("gravityModeValue");
+      if (gravModeEl) {
+        if (Math.abs(grav - 9.81) < 0.05) gravModeEl.textContent = "Earth gravity";
+        else if (Math.abs(grav - 1.62) < 0.05) gravModeEl.textContent = "Moon gravity";
+        else if (Math.abs(grav - 20) < 0.05) gravModeEl.textContent = "Jupiter gravity";
+        else gravModeEl.textContent = `Custom (${grav} m/s²)`;
+      }
+      gravityPresetButtons.forEach((btn) => {
+        const val = Number(btn.dataset.gravity);
+        btn.classList.toggle("is-active", Math.abs(val - grav) < 0.05);
+      });
+    }
+  }
+}
+
 // Initial boot
 bindControls();
 initThemeToggle();
+initValidationUI();
 syncControlsToState(engine.getState());
 engine.init();
+loadSpecFromEnvironment();
+
+if (import.meta.env.DEV) window.__mechanica = { engine };
+

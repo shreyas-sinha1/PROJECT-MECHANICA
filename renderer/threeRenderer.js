@@ -21,6 +21,7 @@ import {
   createTrajectoryDots,
   createProjectileMesh,
   createLaunchPointMesh,
+  createLaunchHeightIndicator,
   createGroundPlane,
   createPhysicsAxes,
   createVectorArrow,
@@ -151,12 +152,13 @@ export function createThreeRenderer(mountEl) {
   const predictedDots = createTrajectoryDots(initialColors.trajectoryPredict, 0.65);
   scene.add(activeDots.points, predictedDots.points);
 
-  // ── Projectile & launch point ──────────────────────────────────────────────
+  // ── Projectile & launch point & height indicator ────────────────────────────
   const { mesh: projectileMesh, setPosition: setProjectilePos, setColor: setProjectileColor } = createProjectileMesh();
   setProjectileColor(initialColors.projectile);
   const { mesh: launchPointMesh, setColor: setLaunchPointColor } = createLaunchPointMesh();
   setLaunchPointColor(initialColors.launchPoint);
-  scene.add(projectileMesh, launchPointMesh);
+  const heightIndicator = createLaunchHeightIndicator(initialColors.heightIndicator || initialColors.velocity);
+  scene.add(projectileMesh, launchPointMesh, heightIndicator.group);
 
   // ── Vector arrows ──────────────────────────────────────────────────────────
   const velocityArrow = createVectorArrow(initialColors.velocity);
@@ -176,6 +178,7 @@ export function createThreeRenderer(mountEl) {
   const vxLabel = makeLabel('v<sub>x</sub>', 'vector-label--vx');
   const vyLabel = makeLabel('v<sub>y</sub>', 'vector-label--vy');
   const gLabel = makeLabel('<i>g</i>', 'vector-label--g');
+  const heightLabel = makeLabel('<i>h</i>', 'vector-label--height');
 
   // ── Raycaster (for pointer interaction) ────────────────────────────────────
   const raycaster = new THREE.Raycaster();
@@ -244,8 +247,11 @@ export function createThreeRenderer(mountEl) {
       if (p.yPosition < minY) minY = p.yPosition;
       if (p.yPosition > maxY) maxY = p.yPosition;
     }
-    // Include origin (launch point is always 0,0)
-    minX = Math.min(minX, 0);
+    // Include origin and generous space for launch height indicator on the left
+    const hasLaunchHeight = (trajectory[0]?.yPosition ?? 0) > 0.01;
+    const rawSpanX = maxX - Math.min(minX, 0);
+    const leftMargin = hasLaunchHeight ? Math.max(6.5, rawSpanX * 0.14) : Math.max(2.5, rawSpanX * 0.06);
+    minX = Math.min(minX, -leftMargin);
     minY = Math.min(minY, 0);
     maxX = Math.max(maxX, 1);
     maxY = Math.max(maxY, 1);
@@ -258,9 +264,9 @@ export function createThreeRenderer(mountEl) {
     updateGroundBounds(minX, maxX, spanX, spanY);
 
     // ── 3. Camera target: center X, elevated to frame ground in lower third ──
-    // targetY at ~28% of trajectory height places the ground platform neatly
+    // targetY at ~32% of trajectory height places the ground platform neatly
     // with comfortable bottom margin and the arc apex in the upper half.
-    const targetY = spanY * 0.28;
+    const targetY = spanY * 0.32;
     controls.target.set(centerX, targetY, 0);
 
     // ── 4. Camera framing based on canvas aspect ratio and FOV ───────────────
@@ -272,15 +278,15 @@ export function createThreeRenderer(mountEl) {
     const tanFovY = Math.tan(halfFovY);
     const tanFovX = tanFovY * aspect;
 
-    // Trajectory bounds with compact padding
-    const padX = Math.max(spanX * 0.08, 2.5);
+    // Trajectory bounds with comfortable breathing padding
+    const padX = Math.max(spanX * 0.12, 4.0);
     const totalWidth = spanX + 2 * padX;
     const thickness = Math.max(spanY * 0.05, 0.5);
-    const totalHeight = spanY + thickness + Math.max(spanY * 0.16, 1.2);
+    const totalHeight = spanY + thickness + Math.max(spanY * 0.20, 2.5);
 
-    // Distance required so width and height comfortably fit the viewport
-    const distX = (totalWidth * 0.5) / tanFovX * 1.03;
-    const distY = (totalHeight * 0.5) / tanFovY * 1.15;
+    // Distance required so width and height comfortably fit the viewport with margin
+    const distX = (totalWidth * 0.5) / tanFovX * 1.30;
+    const distY = (totalHeight * 0.5) / tanFovY * 1.32;
     const camDistance = Math.max(distX, distY);
 
     // Camera pitch angle: ~12.5 degrees (0.218 rad) above horizontal
@@ -474,6 +480,35 @@ export function createThreeRenderer(mountEl) {
       activeDots.setVisible(false);
     }
 
+    // ── Launch point & height indicator ─────────────────────────────────────
+    const launchHeight = Number(state.parameters?.launchHeight ?? 0);
+    launchPointMesh.position.set(0, launchHeight, 0);
+
+    if (launchHeight > 0.01) {
+      const traj = state.activeTrajectory.length > 0 ? state.activeTrajectory : state.predictedTrajectory;
+      let maxX = 10;
+      let maxY = launchHeight;
+      if (traj && traj.length > 0) {
+        for (const p of traj) {
+          if (p.xPosition > maxX) maxX = p.xPosition;
+          if (p.yPosition > maxY) maxY = p.yPosition;
+        }
+      }
+      const bboxDiagonal = Math.sqrt(maxX * maxX + maxY * maxY);
+      const sceneScale = Math.max(0.25, bboxDiagonal / 100);
+
+      heightIndicator.update(launchHeight, sceneScale);
+      const lblPos = heightIndicator.getLabelPosition(launchHeight, sceneScale);
+      heightLabel.position.copy(lblPos);
+      heightLabel.visible = true;
+      if (heightLabel.userData._valueEl) {
+        heightLabel.userData._valueEl.textContent = `${launchHeight.toFixed(2)} m`;
+      }
+    } else {
+      heightIndicator.update(0);
+      heightLabel.visible = false;
+    }
+
     // ── Projectile ────────────────────────────────────────────────────────────
     if (state.currentPoint) {
       const pt = state.currentPoint;
@@ -637,6 +672,7 @@ export function createThreeRenderer(mountEl) {
     predictedDots.setColor(colors.trajectoryPredict);
     setProjectileColor(colors.projectile);
     setLaunchPointColor(colors.launchPoint);
+    heightIndicator.setColor(colors.heightIndicator || colors.velocity);
     setGroundColors(colors.ground, colors.groundLine);
     setAxesColors(colors.axisX, colors.axisY, colors.axisZ);
     velocityArrow.setColor(colors.velocity);

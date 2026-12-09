@@ -1,5 +1,6 @@
 import { computeProjectileMotion } from "../modules/projectileMotion/index.js";
 import { createSimulationState } from "./simulationState.js";
+import { loadSimulationSpec } from "../spec/adapter.js";
 
 const TIME_STEP = 1 / 120;
 
@@ -15,7 +16,8 @@ export function createEngine(scene) {
   const defaultParameters = {
     initialVelocity: initialProjectile.velocity ?? 42,
     launchAngleDegrees: initialProjectile.angle ?? 42,
-    gravity: initialProjectile.gravity ?? 9.81
+    gravity: initialProjectile.gravity ?? 9.81,
+    launchHeight: initialProjectile.launchHeight ?? 0
   };
 
   const state = createSimulationState(defaultParameters);
@@ -104,6 +106,7 @@ export function createEngine(scene) {
     state.parameters.initialVelocity = defaultParameters.initialVelocity;
     state.parameters.launchAngleDegrees = defaultParameters.launchAngleDegrees;
     state.parameters.gravity = defaultParameters.gravity;
+    state.parameters.launchHeight = defaultParameters.launchHeight;
     recalculatePredictedMotion();
     const motion = computeProjectileMotion(state.parameters, TIME_STEP);
     state.currentPoint = motion.initialPoint;
@@ -123,6 +126,9 @@ export function createEngine(scene) {
     }
     if (newParams.gravity !== undefined) {
       state.parameters.gravity = Number(newParams.gravity);
+    }
+    if (newParams.launchHeight !== undefined) {
+      state.parameters.launchHeight = Number(newParams.launchHeight);
     }
     recalculatePredictedMotion();
     const motion = computeProjectileMotion(state.parameters, TIME_STEP);
@@ -176,7 +182,7 @@ export function createEngine(scene) {
     notify();
   }
 
-  return {
+  const engineInstance = {
     init,
     getState,
     launch,
@@ -188,6 +194,9 @@ export function createEngine(scene) {
     setDragging,
     stopAnimation,
     subscribe,
+    loadSpec: null,
     TIME_STEP
   };
+  engineInstance.loadSpec = (rawSpec, options) => loadSimulationSpec(engineInstance, rawSpec, options);
+  return engineInstance;
 }
